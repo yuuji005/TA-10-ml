@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prediksi Tumor Payudara · KNN</title>
+<style>
+  :root{--bg:#f4f6fb;--card:#fff;--text:#1b2233;--muted:#5d6881;--line:#dde3f0;--accent:#4f46e5;--ok:#15803d;--okbg:#e8f6ee;--bad:#b91c1c;--badbg:#fdeceb}
+  @media(prefers-color-scheme:dark){:root{--bg:#0f1320;--card:#181d2e;--text:#e8ecf7;--muted:#9aa5c2;--line:#2a3150;--accent:#818cf8;--ok:#4ade80;--okbg:#12281c;--bad:#f87171;--badbg:#2e1515}}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);min-height:100vh;display:grid;place-items:center;padding:1.5rem 1rem}
+  main{width:100%;max-width:40rem}
+  header{text-align:center;margin-bottom:1.5rem}
+  h1{margin:.4rem 0 .3rem;font-size:1.75rem;letter-spacing:-.02em}
+  header p{margin:0;color:var(--muted)}
+  .badges{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:.9rem}
+  .badge{font-size:.8rem;padding:.25rem .7rem;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+  .badge b{color:var(--accent)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1.5rem;box-shadow:0 8px 30px rgb(0 0 0/.06)}
+  .examples{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem;color:var(--muted);font-size:.9rem}
+  .examples button{background:none;border:1px dashed var(--line);color:var(--text);padding:.3rem .8rem;border-radius:99px;font-size:.85rem;cursor:pointer}
+  .examples button:hover{border-color:var(--accent);color:var(--accent)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem}
+  label{display:block;font-weight:600;font-size:.92rem;margin-bottom:.3rem}
+  label small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
+  input{width:100%;padding:.65rem .8rem;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:.6rem}
+  input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+  .go{width:100%;margin-top:1.3rem;padding:.8rem;font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:.7rem;cursor:pointer}
+  .go:hover{filter:brightness(1.1)}.go:disabled{opacity:.6;cursor:wait}
+  #out{display:none;margin-top:1.2rem;padding:1.2rem;border-radius:.8rem;animation:in .25s ease}
+  #out.jinak{background:var(--okbg);color:var(--ok)}#out.ganas,#out.err{background:var(--badbg);color:var(--bad)}
+  #out h2{margin:0 0 .6rem;font-size:1.3rem}
+  .bar{display:flex;height:.7rem;border-radius:99px;overflow:hidden;background:var(--line)}
+  .bar i{display:block;background:var(--ok)}.bar i+i{background:var(--bad)}
+  .legend{display:flex;justify-content:space-between;font-size:.85rem;margin-top:.4rem;color:var(--text)}
+  .note{margin-top:1.2rem;text-align:center;font-size:.8rem;color:var(--muted)}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}}
+  @media(prefers-reduced-motion:reduce){#out{animation:none}}
+</style>
+<main>
+  <header>
+    <div aria-hidden="true" style="font-size:2rem">🩺</div>
+    <h1>Prediksi Tumor Payudara</h1>
+    <p>Klasifikasi jinak atau ganas dengan algoritma K-Nearest Neighbors</p>
+    <div class="badges" id="badges"></div>
+  </header>
+  <section class="card">
+    <div class="examples">Isi contoh:
+      <button type="button" data-ex="jinak">Kasus jinak</button>
+      <button type="button" data-ex="ganas">Kasus ganas</button>
+    </div>
+    <form id="f"><div class="grid" id="grid">Memuat model…</div>
+      <button class="go" id="go" disabled>Prediksi</button>
+    </form>
+    <div id="out" role="status" aria-live="polite"></div>
+  </section>
+  <p class="note">Dataset Breast Cancer Wisconsin (Diagnostic). Proyek tugas kuliah, bukan alat diagnosis medis.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = {"mean radius":["Radius rata-rata","jarak pusat ke tepi sel"],"mean texture":["Tekstur rata-rata","variasi tingkat abu-abu"],"mean perimeter":["Keliling rata-rata","keliling inti sel"],"mean area":["Luas rata-rata","luas inti sel"],"mean smoothness":["Kehalusan rata-rata","variasi panjang radius"]};
+let M;
+fetch("/api/predict").then(r => r.json()).then(m => {
+  M = m;
+  $("badges").innerHTML = `<span class="badge">K = <b>${m.k}</b></span><span class="badge">Akurasi uji <b>${(m.accuracy*100).toFixed(1)}%</b></span><span class="badge">${m.features.length} fitur</span>`;
+  $("grid").innerHTML = m.features.map((n, i) => {
+    const [t, d] = NAMES[n] || [n, ""], [lo, hi] = m.range[i];
+    return `<div><label for="v${i}">${t}<small>${d} · data: ${lo}–${hi}</small></label><input id="v${i}" type="number" step="any" min="0" required></div>`;
+  }).join("");
+  fill("jinak"); $("go").disabled = false;
+}).catch(() => $("grid").textContent = "Gagal memuat model. Muat ulang halaman.");
+function fill(k){ M.examples[k].forEach((v, i) => $("v"+i).value = v); }
+document.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => M && fill(b.dataset.ex));
+$("f").onsubmit = async e => {
+  e.preventDefault(); $("go").disabled = true;
+  const out = $("out"); out.style.display = "block";
+  try {
+    const values = [...document.querySelectorAll("#grid input")].map(i => +i.value);
+    const r = await fetch("/api/predict", {method: "POST", body: JSON.stringify({values})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    out.className = d.label ? "jinak" : "ganas";
+    out.innerHTML = `<h2>${d.label ? "✅ Jinak (benign)" : "⚠️ Ganas (malignant)"}</h2>
+      <div class="bar" aria-hidden="true"><i style="width:${d.jinak/d.k*100}%"></i><i style="width:${d.ganas/d.k*100}%"></i></div>
+      <div class="legend"><span>Jinak: ${d.jinak}</span><span>${d.k} tetangga terdekat</span><span>Ganas: ${d.ganas}</span></div>`;
+  } catch (err) { out.className = "err"; out.textContent = err.message || "Terjadi kesalahan."; }
+  $("go").disabled = false;
+};
+</script>
