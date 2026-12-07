@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prediksi Tumor Payudara (KNN)</title>
+<style>
+  body{font:16px system-ui,sans-serif;max-width:30rem;margin:2rem auto;padding:0 1rem}
+  label{display:block;margin:.8rem 0 .2rem}
+  input{width:100%;padding:.5rem;box-sizing:border-box}
+  button{margin-top:1rem;padding:.6rem 1.2rem;font-size:1rem}
+  #out{margin-top:1.5rem;padding:1rem;border:2px solid;display:none}
+  .jinak{border-color:#1a7f37}.ganas{border-color:#b42318}
+</style>
+<h1>Prediksi Tumor Payudara</h1>
+<p id="info">Memuat…</p>
+<form id="f"></form>
+<div id="out" role="status" aria-live="polite"></div>
+<script>
+const f = document.getElementById("f"), out = document.getElementById("out");
+fetch("/api/predict").then(r => r.json()).then(m => {
+  info.textContent = `KNN (K=${m.k}), akurasi uji ${(m.accuracy*100).toFixed(1)}%. Dataset Breast Cancer Wisconsin. Ini tugas kuliah, bukan alat diagnosis.`;
+  f.innerHTML = m.features.map((n, i) =>
+    `<label for="v${i}">${n}</label><input id="v${i}" type="number" step="any" min="0" required value="${m.example[i]}">`
+  ).join("") + '<button>Prediksi</button>';
+}).catch(() => info.textContent = "Gagal memuat model.");
+f.onsubmit = async e => {
+  e.preventDefault();
+  const values = [...f.querySelectorAll("input")].map(i => +i.value);
+  const r = await fetch("/api/predict", {method: "POST", body: JSON.stringify({values})});
+  const d = await r.json();
+  out.style.display = "block";
+  if (!r.ok) { out.className = ""; out.textContent = d.error; return; }
+  out.className = d.label ? "jinak" : "ganas";
+  out.textContent = `Prediksi: ${d.label ? "JINAK (benign)" : "GANAS (malignant)"} — ${d.jinak} jinak vs ${d.ganas} ganas dari ${d.k} tetangga.`;
+};
+</script>
